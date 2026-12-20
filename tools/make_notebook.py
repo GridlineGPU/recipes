@@ -1,7 +1,7 @@
 """Build a Colab notebook from a percent-format script (# %% / # %% [markdown]).
 
-  python tools/make_notebook.py recipes/01-finetune-classifier-lora/finetune_classifier.py \
-      recipes/01-finetune-classifier-lora/notebook.ipynb --badge-path recipes/01-finetune-classifier-lora/notebook.ipynb
+  python tools/make_notebook.py recipes/01-task-classifier/finetune_classifier.py \
+      recipes/01-task-classifier/notebook.ipynb --badge-path recipes/01-task-classifier/notebook.ipynb
 """
 import argparse
 import json
@@ -11,7 +11,7 @@ ap = argparse.ArgumentParser()
 ap.add_argument("src")
 ap.add_argument("dst")
 ap.add_argument("--badge-path", required=True)
-ap.add_argument("--repo", default="GridlineGPU/recipes")  # TODO: confirm final repo name before launch
+ap.add_argument("--repo", default="GridlineGPU/recipes")
 args = ap.parse_args()
 
 text = open(args.src).read()

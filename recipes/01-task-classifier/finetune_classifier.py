@@ -1,13 +1,15 @@
 # %% [markdown]
-# # Fine-tune a classifier with LoRA, then batch-run it on Gridline
+# # Train a small task classifier on Gridline
 #
-# Fine-tunes `qwen3.5-9b` with a LoRA adapter on Banking77 (customer-bank queries, 77 intents),
-# then runs held-out queries on the fine-tuned model **and** its base in one batch and prints how many each got right.
+# Bring labeled Banking77 examples (customer-bank queries, 77 intents), train a small specialist
+# on `qwen3.5-9b`, then score that model and the base model on the same held-out queries in one
+# batch. Run the specialist through Gridline's OpenAI-compatible batch API and keep the full weights.
 #
 # * Uses the plain `openai` Python client pointed at Gridline's OpenAI-compatible API.
-# * Creating the fine-tuning job and the batch spends prepaid credits. The script prints the job's quote first and
+# * Creating the training job and the batch spends prepaid credits. The script prints the job's quote first and
 #   stops unless you confirm (see `CONFIRM_SPEND` below).
 # * Data: PolyAI/banking77 (CC BY 4.0). Swap `load_rows()` for your own labelled rows.
+# * No accuracy or cost numbers are claimed here. Run this on your own account to measure both.
 
 # %%
 import json
@@ -52,7 +54,7 @@ client = OpenAI(base_url="https://api.gridlinegpu.com/openai/v1", api_key=get_to
 # %% [markdown]
 # ## 2. Make the data
 # Training rows are OpenAI chat-format conversations: instruction, query, intent name as the assistant answer.
-# The fine-tuned model learns the 77 labels, so its prompt can stay short. The base model gets the label list in its
+# The specialist learns the 77 labels, so its prompt can stay short. The base model gets the label list in its
 # prompt so the comparison is fair on information.
 
 # %%
@@ -92,7 +94,7 @@ write_jsonl("val.jsonl", [chat_row(TUNED_SYSTEM, t, y) for t, y in val])
 print(f"{len(train)} train rows, {len(val)} validation rows, {len(test)} held-out test rows")
 
 # %% [markdown]
-# ## 3. Quote the fine-tune (free), then confirm
+# ## 3. Quote the training job (free), then confirm
 # `dry_run` returns the quote without creating a job or charging anything.
 
 # %%
@@ -118,7 +120,7 @@ if not CONFIRM_SPEND:
     raise SystemExit("Quote only. Re-run with --yes (or CONFIRM_SPEND = True in the notebook) to create the paid jobs.")
 
 # %% [markdown]
-# ## 4. Fine-tune with LoRA
+# ## 4. Train the specialist
 
 # %%
 job = client.fine_tuning.jobs.create(
@@ -139,8 +141,8 @@ print("eval loss", result["eval_loss_before"], "->", result["eval_loss"])
 print("your model:", job.fine_tuned_model)
 
 # %% [markdown]
-# ## 5. Batch-run the held-out queries on the tuned model and the base
-# One batch can mix a base model with `ft:` models fine-tuned from it. Batches finish within the
+# ## 5. Batch-run the held-out queries on the specialist and the base
+# One batch can mix a base model with `ft:` models trained from it. Batches finish within the
 # completion window you choose (24h here; 72h costs the same and suits work that can wait).
 
 # %%
